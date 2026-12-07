@@ -46,7 +46,13 @@ class OsteoporosisInferencer:
         # 2. Morphology Analyzer (Used for Morphological Fusion & Explainability)
         self.analyzer = MorphologyAnalyzer(pixels_per_mm=10.0)
 
-        self.transform = T.Compose([T.Resize((256, 512)), T.ToTensor()])
+        self.transform = T.Compose(
+            [
+                T.Resize((256, 512)),
+                T.ToTensor(),
+                T.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+            ]
+        )
 
         self.classes = ["Normal", "Osteopenia (경도)", "Osteoporosis (중증)"]
 

@@ -37,33 +37,34 @@
 ### 1. Holdout Test 벤치마크 (프로덕션 배포 가중치 `models/best.pt`)
 - 평가 데이터셋: BRAR-anchored Holdout Test Split (`seed=42`, 환자 단위 격리)
 - [Holdout Test Accuracy]: `54.79%`
-- [Holdout Test Macro-F1]: `0.4832`
+- [Holdout Test Macro-F1 (2026-12-08 RTX 5080 무누수 3-Way 재학습 실측)]: `0.5256` (Accuracy `55.03%`, C1 정상 특이도 `53.85%`, C3 이진 특이도 `85.45%`, C3 민감도 `53.85%`, `best.pt` SHA-256 `2b69ad5b...`)
 
-### 2. Round 3 민감도 강화 실험 벤치마크 (Ordinal Focal Loss + 역빈도 가중치 `C1=3.29, C2=1.0, C3=2.15`)
-다수 클래스(`C2`) 편향(Mode Collapse)을 억제하고 중증 골다공증(`C3`) 검출 민감도를 극대화하기 위해 수행한 Round 3 실험(`n=198`) 결과는 다음과 같습니다:
-- 전체 정확도 (Accuracy): `36%` (`C2` 다수 클래스 편향 제거 후 고민감도 스크리닝 세팅)
-- 골다공증(`C3`) 민감도 (Sensitivity): `73.1%` (실제 `C3` 환자 52명 중 38명 탐지)
-- 임상적 의의 및 한계: 중증 골다공증(`C3`) 선별 민감도는 높으나 정상 환자를 질환군으로 과대 분류하는 특이도(Specificity `17.6%`) 한계가 존재하므로, 단독 확진 도구가 아닌 1차 고위험군 스크리닝 보조 지표로만 해석해야 합니다.
+### 2. 2026-12-08 RTX 5080 무누수 3-Way 분할 특이도 개선 재학습 벤치마크 (`Dental_014#6`)
+기존 `OrdinalFocalLoss`의 오답 거리 패널티 부호 역전 버그 및 `inference.py` ImageNet 정규화 누락을 수정하고, 환자 단위 무누수 3-Way 분할(`Train 690 / Val 149 / Holdout Test 149`, 환자 키 및 SHA-256 교집합 `0건`, `Dental_000/reports_archive/dental_014_brar_leak_free_manifest.csv`) 기반 ImageNet-1K `ViT-B/16` 가중치 이식 파인튜닝을 수행한 실측 결과(`Dental_000/reports_archive/dental_014_retrained_metrics.json`)입니다:
+- 전체 정확도 (Holdout Test `n=149`): `36.91%` -> `55.03%` (`+18.12%p`)
+- Macro-F1: `0.3055` -> `0.5256` (`+0.2201`, 기존 `0.4832` 대비 `+0.0424`)
+- 정상(`C1`) 특이도 (Recall): `7.69%` (기존 Round 3 `17.6%`) -> `53.85%` (정상 -> C3 극단 오진 단 1건 `3.8%`)
+- 골다공증(`C3`) vs 비골다공증(`C1/C2`) 이진 특이도: `85.45%` (`94/110`)
 
-#### Round 3 Classification Report (`n=198`)
+#### Holdout Test Classification Report (`n=149`, Unseen Patients)
 | Class | Precision (정밀도) | Recall (재현율) | F1-Score | Support (샘플 수) |
 | :--- | :---: | :---: | :---: | :---: |
-| Normal (`C1`) | 0.30 | 0.18 | 0.22 | 34 |
-| Osteopenia (`C2`) | 0.68 | 0.24 | 0.36 | 112 |
-| Osteoporosis (`C3`) | 0.28 | 0.73 | 0.40 | 52 |
-| Accuracy (정확도) | | | 0.36 (36%) | 198 |
-| Macro Avg | 0.42 | 0.38 | 0.33 | 198 |
-| Weighted Avg | 0.51 | 0.36 | 0.34 | 198 |
+| Normal (`C1`) | 0.35 | 0.54 | 0.42 | 26 |
+| Osteopenia (`C2`) | 0.65 | 0.56 | 0.60 | 84 |
+| Osteoporosis (`C3`) | 0.57 | 0.54 | 0.55 | 39 |
+| Accuracy (정확도) | | | 0.5503 (55.03%) | 149 |
+| Macro Avg | 0.52 | 0.55 | 0.5256 | 149 |
+| Weighted Avg | 0.58 | 0.55 | 0.56 | 149 |
 
-#### Round 3 Confusion Matrix (`n=198`)
+#### Holdout Test Confusion Matrix (`n=149`)
 | 실제 \ 예측 | Normal (`C1`) | Osteopenia (`C2`) | Osteoporosis (`C3`) |
 | :--- | :---: | :---: | :---: |
-| Normal (`C1`) | 6 | 2 | 26 |
-| Osteopenia (`C2`) | 11 | 27 | 74 |
-| Osteoporosis (`C3`) | 3 | 11 | 38 |
+| Normal (`C1`) | 14 | 11 | 1 |
+| Osteopenia (`C2`) | 22 | 47 | 15 |
+| Osteoporosis (`C3`) | 4 | 14 | 21 |
 
 ### 3. 향후 로드맵
-- [ ] [특이도(Specificity) 방어 및 개선]: 정상(`C1`) 과대 예측 억제를 위한 추가 코호트 확보 및 Macro F1 Score `0.70` 이상 달성
+- [x] [특이도(Specificity) 1차 개선 (`Dental_014#6`)]: 손실함수 부호 역전·정규화 불일치 수정 및 ImageNet ViT-B/16 이식 재학습으로 `C1` 특이도 `17.6% -> 53.85%`, `Macro-F1 0.5256` 달성 (추후 외부 다기관 코호트 확보 시 `Macro-F1 0.70+` 고도화 예정)
 - [x] [형태학적 융합 (Morphological Fusion)]: `morphology_analyzer.py` 기반 하악 하연 두께·공극률·충실도 지표 융합 완료
 - [x] [설명 가능한 AI (XAI) 도입]: `SpatialAttention` 및 입력 그래디언트 Saliency 결합 히트맵 오버레이 연동 완료
 

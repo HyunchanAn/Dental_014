@@ -40,13 +40,15 @@ class OrdinalFocalLoss(nn.Module):
         else:
             alpha_t = 1.0
 
-        # 3. Ordinal Penalties 적용
+        # 3. Ordinal Penalties: penalize probability mass placed on distant wrong classes
+        # Note: previous version added penalties into -sum(... * log_probs), which inverted
+        # the gradient and encouraged maximizing wrong distant class probabilities.
         penalties = torch.matmul(target_one_hot, self.distance_matrix)
-        log_probs = torch.log(probs + 1e-7)
+        ce_loss = -torch.log(p_t.clamp(min=1e-7))
+        expected_ordinal_penalty = torch.sum(probs * penalties, dim=1)
 
-        # 4. 최종 손실: 가중치(alpha_t) * 초점(focal_term) * CE_Ordinal
-        ce_ordinal = -torch.sum((target_one_hot + 0.5 * penalties) * log_probs, dim=1)
-        loss = alpha_t * focal_term * ce_ordinal
+        # 4. Final loss: alpha_t * focal_term * (CE + 0.5 * expected_ordinal_distance)
+        loss = alpha_t * focal_term * (ce_loss + 0.5 * expected_ordinal_penalty)
 
         return loss.mean()
 
@@ -111,17 +113,26 @@ class OsteoCompositeLoss(nn.Module):
     3. Supervised Contrastive Loss - 클래스 간 거리 확보
     """
 
-    def __init__(self, recon_weight=1.0, ordinal_weight=1.0, supcon_weight=0.5):
+    def __init__(
+        self,
+        recon_weight=1.0,
+        ordinal_weight=1.0,
+        supcon_weight=0.5,
+        class_weights=None,
+        gamma=2.0,
+    ):
         super(OsteoCompositeLoss, self).__init__()
         self.recon_weight = recon_weight
         self.ordinal_weight = ordinal_weight
         self.supcon_weight = supcon_weight
 
         self.mse_loss = nn.MSELoss()
-        # 데이터 불균형 역빈도(Inverse Frequency) 가중치 (C1: 34, C2: 112, C3: 52 -> Normalize to C2=1.0)
-        class_weights = torch.tensor([3.29, 1.0, 2.15])
+        if class_weights is None:
+            class_weights = torch.tensor([3.29, 1.0, 2.15])
+        elif not isinstance(class_weights, torch.Tensor):
+            class_weights = torch.tensor(class_weights, dtype=torch.float32)
         self.ordinal_loss = OrdinalFocalLoss(
-            num_classes=3, gamma=2.0, alpha=class_weights
+            num_classes=3, gamma=gamma, alpha=class_weights
         )
         self.supcon_loss = SupConLoss()
 

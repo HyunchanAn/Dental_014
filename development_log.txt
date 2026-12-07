@@ -46,3 +46,11 @@
 
 2026-10-28
 - 이슈 #4 해결: `requirements.txt`에 누락되어 있던 `scikit-image` 및 `Dental_Core` 의존성을 추가하고 `.github/workflows/ci.yml`에서 로컬 테스트(`tests/`)와 중앙 테스트(`Dental_000/tests/tests_014`)를 함께 구동하도록 정비하여 원격 GitHub Actions CI 복구 완료.
+
+2026-12-08
+- [메인 워크스테이션] 이슈 #6 해결 (`OsteoMAENet` 골다공증 스크리닝 특이도 개선 재학습):
+  - 근본 버그 2건 수정: `src/dental_014/loss.py` 48행 `OrdinalFocalLoss`의 오답 거리 패널티 부호 역전 버그 수정(단위 테스트 `test_ordinal_focal_loss_direction_and_distance_penalty` 추가) 및 `src/dental_014/inference.py` 49행 ImageNet 정규화(`Normalize`) 누락 보완.
+  - BRAR 원천 데이터셋(988장) 대상 환자 단위 무누수 3-Way 분할(`Train 690 / Val 149 / Holdout Test 149`, 환자 키 및 SHA-256 교집합 0건, `Dental_000/reports_archive/dental_014_brar_leak_free_manifest.csv`) 구축.
+  - `OsteoMAENet` `state_dict` 호환성을 100% 유지하면서 ImageNet-1K `ViT-B/16` 사전학습 가중치 이식 및 완만 역빈도 가중치 + 정규화(`weight_decay=0.10`, `label_smoothing=0.08`, `RandomErasing`) `RTX 5080` 재학습 완주(`Best Epoch 8`, `best.pt` SHA-256: `2b69ad5b8eb1a4379cbb7ecf9184a56f6100eb36ca19083c4f377fbc3eb4ecc7`).
+  - 독립 Holdout Test(`n=149`) 실측 개선: Accuracy `36.91% -> 55.03%`, Macro-F1 `0.3055 -> 0.5256`, 정상(`C1`) 특이도 `7.69% (기존 Round 3 17.6%) -> 53.85%`, C3 이진 특이도 `85.45%`, C1 -> C3 극단 오진 단 1건(`3.8%`).
+  - 신규 `best.pt`를 Hugging Face Hub(`chemahc94/Dental_014`) 업로드, `Dental_Panoramic_Reader/weights_manifest.yaml` SHA-256 갱신 및 `README.md` 반영 완료.
